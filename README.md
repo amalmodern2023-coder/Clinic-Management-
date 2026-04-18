@@ -1,168 +1,355 @@
 <!DOCTYPE html>
-<html lang="ar">
+<html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>نظام مواعيد العيادة</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-  <style>
-    body { background-color: #f8f9fa; direction: rtl; }
-    h1 { color: #0d6efd; }
-    .container { max-width: 900px; }
-    .card { margin-bottom: 15px; }
-    .past { background-color: #f8d7da; }       /* أحمر فاتح للماضي */
-    .today { background-color: #fff3cd; }      /* أصفر اليوم الحالي */
-    .future { background-color: #d4edda; }     /* أخضر فاتح للمستقبل */
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>نظام إدارة العيادة الذكي</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<style>
+body{
+    background:linear-gradient(135deg,#eef2ff,#f8fafc);
+    font-family:'Segoe UI',sans-serif;
+}
+
+.container{
+    max-width:1100px;
+}
+
+/* HEADER */
+.header-card{
+    background:linear-gradient(135deg,#2563eb,#4f46e5);
+    color:#fff;
+    border-radius:20px;
+    padding:24px;
+    box-shadow:0 12px 30px rgba(0,0,0,.12);
+}
+
+/* ⭐ DASHBOARD CARDS (UPDATED) */
+.stat-card{
+    border:none;
+    border-radius:18px;
+    box-shadow:0 8px 20px rgba(0,0,0,.08);
+    transition: all 0.3s ease;
+    cursor: pointer;
+}
+
+.stat-card:hover{
+    transform: translateY(-6px) scale(1.03);
+    box-shadow: 0 15px 30px rgba(0,0,0,.15);
+}
+
+/* OPTIONAL COLORS */
+.stat-card:nth-child(1){
+    background:#eef2ff;
+}
+.stat-card:nth-child(2){
+    background:#fff7ed;
+}
+.stat-card:nth-child(3){
+    background:#ecfdf5;
+}
+.stat-card:nth-child(4){
+    background:#fef2f2;
+}
+
+/* APPOINTMENT CARDS */
+.appointment-card{
+    border:none;
+    border-radius:16px;
+    box-shadow:0 8px 20px rgba(0,0,0,.07);
+    transition:.25s;
+}
+.appointment-card:hover{
+    transform:translateY(-4px) scale(1.02);
+}
+
+/* TOAST */
+.toast-box{
+    position:fixed;
+    top:20px;
+    left:20px;
+    z-index:9999;
+}
+
+.toast-item{
+    background:#111;
+    color:#fff;
+    padding:10px 14px;
+    margin-bottom:8px;
+    border-radius:10px;
+    font-size:14px;
+    animation:fade .3s ease;
+}
+
+@keyframes fade{
+    from{opacity:0;transform:translateY(-10px)}
+    to{opacity:1;transform:translateY(0)}
+}
+</style>
 </head>
+
 <body>
-  <div id="root"></div>
 
-  <!-- React + ReactDOM + Babel -->
-  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
-  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<div id="root"></div>
 
-  <script type="text/babel">
-    const { useState, useEffect, Suspense, lazy } = React;
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 
-    const AppointmentCard = lazy(() => Promise.resolve({
-      default: ({ appt, onEdit, onDelete }) => {
-        const todayStr = new Date().toISOString().split('T')[0];
-        let cardClass = "future";
-        if(appt.date < todayStr) cardClass = "past";
-        else if(appt.date === todayStr) cardClass = "today";
+<script type="text/babel">
 
-        return (
-          <div className={`card ${cardClass}`}>
-            <div className="card-body d-flex justify-content-between align-items-center">
-              <div>
-                <h5 className="card-title mb-1">{appt.patientName}</h5>
-                <p className="card-text mb-0">التاريخ: {appt.date}</p>
-                <p className="card-text mb-0">الوقت: {appt.time}</p>
-              </div>
-              <div>
-                <button className="btn btn-sm btn-warning me-2" onClick={() => onEdit(appt)}>تعديل</button>
-                <button className="btn btn-sm btn-danger" onClick={() => onDelete(appt.id)}>حذف</button>
-              </div>
-            </div>
-          </div>
-        );
-      }
-    }));
+const {useState,useEffect}=React;
 
-    function App() {
-      const [appointments, setAppointments] = useState([]);
-      const [editingId, setEditingId] = useState(null);
-      const [patientName, setPatientName] = useState("");
-      const [date, setDate] = useState("");
-      const [time, setTime] = useState("");
-      const [search, setSearch] = useState("");
-      const [alertMsg, setAlertMsg] = useState("");
+function App(){
 
-      useEffect(() => {
-        const stored = JSON.parse(localStorage.getItem("appointments")) || [];
-        setAppointments(stored);
-      }, []);
+    const [appointments,setAppointments]=useState(
+        JSON.parse(localStorage.getItem("clinic")||"[]")
+    );
 
-      useEffect(() => {
-        localStorage.setItem("appointments", JSON.stringify(appointments));
-      }, [appointments]);
+    const [form,setForm]=useState({
+        name:"",
+        phone:"",
+        date:"",
+        time:""
+    });
 
-      const showAlert = (msg) => {
-        setAlertMsg(msg);
-        setTimeout(() => setAlertMsg(""), 2000);
-      };
+    const [search,setSearch]=useState("");
+    const [filter,setFilter]=useState("all");
+    const [editingId,setEditingId]=useState(null);
+    const [toasts,setToasts]=useState([]);
 
-      const handleSubmit = (e) => {
+    const today=new Date().toISOString().split("T")[0];
+
+    useEffect(()=>{
+        localStorage.setItem("clinic",JSON.stringify(appointments));
+    },[appointments]);
+
+    // TOAST
+    const showToast=(msg)=>{
+        const id=Date.now();
+        setToasts([...toasts,{id,msg}]);
+        setTimeout(()=>{
+            setToasts(prev=>prev.filter(t=>t.id!==id));
+        },2500);
+    };
+
+    // VALIDATION
+    const validate=()=>{
+        const phoneRegex=/^01[0-2,5]{1}[0-9]{8}$/;
+
+        if(!form.name || !form.date || !form.time || !form.phone){
+            showToast("❌ أكمل البيانات");
+            return false;
+        }
+
+        if(form.date < today){
+            showToast("❌ لا يمكن موعد في الماضي");
+            return false;
+        }
+
+        if(!phoneRegex.test(form.phone)){
+            showToast("❌ رقم غير صحيح");
+            return false;
+        }
+
+        return true;
+    };
+
+    // SUBMIT
+    const submit=(e)=>{
         e.preventDefault();
-        if (!patientName || !date || !time) {
-          alert("يرجى ملء جميع الحقول!");
-          return;
+        if(!validate()) return;
+
+        if(editingId){
+            setAppointments(appointments.map(a=>
+                a.id===editingId?{...form,id:editingId}:a
+            ));
+            showToast("✔ تم التعديل");
+            setEditingId(null);
+        }else{
+            setAppointments([{...form,id:Date.now()},...appointments]);
+            showToast("✔ تم الإضافة");
         }
-        if (editingId) {
-          setAppointments(appointments.map(appt => 
-            appt.id === editingId ? { id: editingId, patientName, date, time } : appt
-          ));
-          showAlert("تم تعديل الموعد بنجاح!");
-          setEditingId(null);
-        } else {
-          const id = Date.now().toString();
-          setAppointments([...appointments, { id, patientName, date, time }]);
-          showAlert("تم إضافة الموعد بنجاح!");
+
+        setForm({name:"",phone:"",date:"",time:""});
+    };
+
+    // DELETE
+    const del=(id)=>{
+        if(confirm("حذف الموعد؟")){
+            setAppointments(appointments.filter(a=>a.id!==id));
+            showToast("🗑 تم الحذف");
         }
-        setPatientName("");
-        setDate("");
-        setTime("");
-      };
+    };
 
-      const handleEdit = (appt) => {
-        setEditingId(appt.id);
-        setPatientName(appt.patientName);
-        setDate(appt.date);
-        setTime(appt.time);
-      };
+    const edit=(a)=>{
+        setForm(a);
+        setEditingId(a.id);
+    };
 
-      const handleDelete = (id) => {
-        if (!confirm("هل أنت متأكد من حذف هذا الموعد؟")) return;
-        setAppointments(appointments.filter(appt => appt.id !== id));
-        showAlert("تم حذف الموعد!");
-      };
+    const filtered=appointments.filter(a=>{
+        const matchSearch=Object.values(a).join(" ").includes(search);
 
-      const filteredAppointments = appointments.filter(appt =>
-        appt.patientName.includes(search) || appt.date.includes(search)
-      );
+        if(!matchSearch) return false;
 
-      return (
-        <div className="container mt-5">
-          <h1 className="text-center mb-4">نظام مواعيد العيادة</h1>
-          {alertMsg && <div className="alert alert-success text-center">{alertMsg}</div>}
+        if(filter==="today") return a.date===today;
+        if(filter==="upcoming") return a.date>today;
+        if(filter==="past") return a.date<today;
 
-          <div className="mb-3">
-            <input
-              type="text"
-              className="form-control"
-              placeholder="ابحث باسم المريض أو التاريخ..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+        return true;
+    });
 
-          <form onSubmit={handleSubmit} className="mb-4">
-            <div className="row g-2">
-              <div className="col-md-4">
-                <input type="text" className="form-control" placeholder="اسم المريض"
-                  value={patientName} onChange={e => setPatientName(e.target.value)} />
-              </div>
-              <div className="col-md-3">
-                <input type="date" className="form-control" value={date} onChange={e => setDate(e.target.value)} />
-              </div>
-              <div className="col-md-3">
-                <input type="time" className="form-control" value={time} onChange={e => setTime(e.target.value)} />
-              </div>
-              <div className="col-md-2">
-                <button className={`btn w-100 ${editingId ? "btn-success" : "btn-primary"}`}>
-                  {editingId ? "تعديل" : "إضافة"}
-                </button>
-              </div>
-            </div>
-          </form>
+    return(
+        <div className="container py-4">
 
-          {filteredAppointments.length === 0 ? (
-            <p className="text-center">لا توجد مواعيد.</p>
-          ) : (
-            <Suspense fallback={<p className="text-center">جارٍ تحميل المواعيد...</p>}>
-              {filteredAppointments.map(appt => (
-                <AppointmentCard key={appt.id} appt={appt} onEdit={handleEdit} onDelete={handleDelete} />
-              ))}
-            </Suspense>
-          )}
+        {/* TOAST */}
+        <div className="toast-box">
+            {toasts.map(t=>(
+                <div key={t.id} className="toast-item">
+                    {t.msg}
+                </div>
+            ))}
         </div>
-      );
-    }
 
-    const root = ReactDOM.createRoot(document.getElementById("root"));
-    root.render(<App />);
-  </script>
+        {/* HEADER */}
+        <div className="header-card mb-4">
+            <h1>🏥 نظام إدارة العيادة الذكي</h1>
+            <p>Dashboard احترافي لإدارة المواعيد</p>
+        </div>
+
+        {/* DASHBOARD */}
+        <div className="row g-3 mb-4">
+
+            <div className="col-md-3">
+                <div className="card stat-card p-3">
+                    <h6>إجمالي المواعيد</h6>
+                    <h3>{appointments.length}</h3>
+                </div>
+            </div>
+
+            <div className="col-md-3">
+                <div className="card stat-card p-3">
+                    <h6>اليوم</h6>
+                    <h3>{appointments.filter(a=>a.date===today).length}</h3>
+                </div>
+            </div>
+
+            <div className="col-md-3">
+                <div className="card stat-card p-3">
+                    <h6>القادمة</h6>
+                    <h3>{appointments.filter(a=>a.date>today).length}</h3>
+                </div>
+            </div>
+
+            <div className="col-md-3">
+                <div className="card stat-card p-3">
+                    <h6>المنتهية</h6>
+                    <h3>{appointments.filter(a=>a.date<today).length}</h3>
+                </div>
+            </div>
+
+        </div>
+
+        {/* FORM */}
+        <form className="card p-3 mb-3" onSubmit={submit}>
+            <div className="row g-2">
+
+                <div className="col-md-3">
+                    <input className="form-control"
+                        placeholder="اسم المريض"
+                        value={form.name}
+                        onChange={e=>setForm({...form,name:e.target.value})}
+                    />
+                </div>
+
+                <div className="col-md-3">
+                    <input className="form-control"
+                        placeholder="الهاتف"
+                        value={form.phone}
+                        onChange={e=>setForm({...form,phone:e.target.value})}
+                    />
+                </div>
+
+                <div className="col-md-3">
+                    <input type="date" className="form-control"
+                        value={form.date}
+                        onChange={e=>setForm({...form,date:e.target.value})}
+                    />
+                </div>
+
+                <div className="col-md-2">
+                    <input type="time" className="form-control"
+                        value={form.time}
+                        onChange={e=>setForm({...form,time:e.target.value})}
+                    />
+                </div>
+
+                <div className="col-md-1">
+                    <button className="btn btn-primary w-100">
+                        {editingId?"✔":"+"}
+                    </button>
+                </div>
+
+            </div>
+        </form>
+
+        {/* SEARCH + FILTER */}
+        <input className="form-control mb-2"
+            placeholder="بحث..."
+            value={search}
+            onChange={e=>setSearch(e.target.value)}
+        />
+
+        <div className="d-flex gap-2 mb-3 flex-wrap">
+
+            <button className={`btn ${filter==="all"?"btn-primary":"btn-outline-primary"}`}
+                onClick={()=>setFilter("all")}>الكل</button>
+
+            <button className={`btn ${filter==="today"?"btn-warning":"btn-outline-warning"}`}
+                onClick={()=>setFilter("today")}>اليوم</button>
+
+            <button className={`btn ${filter==="upcoming"?"btn-success":"btn-outline-success"}`}
+                onClick={()=>setFilter("upcoming")}>القادمة</button>
+
+            <button className={`btn ${filter==="past"?"btn-danger":"btn-outline-danger"}`}
+                onClick={()=>setFilter("past")}>المنتهية</button>
+
+        </div>
+
+        {/* LIST */}
+        <div className="row g-3">
+
+            {filtered.map(a=>(
+                <div className="col-md-6" key={a.id}>
+                    <div className="card appointment-card p-3">
+
+                        <h5>{a.name}</h5>
+                        <div>{a.phone}</div>
+                        <small>{a.date} - {a.time}</small>
+
+                        <div className="mt-2 d-flex gap-2">
+                            <button className="btn btn-warning btn-sm"
+                                onClick={()=>edit(a)}>تعديل</button>
+
+                            <button className="btn btn-danger btn-sm"
+                                onClick={()=>del(a.id)}>حذف</button>
+                        </div>
+
+                    </div>
+                </div>
+            ))}
+
+        </div>
+
+        </div>
+    );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+
+</script>
+
 </body>
 </html>
